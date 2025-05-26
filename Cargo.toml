@@ -1,7 +1,14 @@
 [package]
 name = "RagatagSorter"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2024"
+authors = ["Raphaël Ribes"]
+description = "A tool to sort Ragatag reads by their tags"
+license = "GNU GPLv3"
+repository = "https://gitlab.etu.umontpellier.fr/RaphaelRibes/ragtagsorter"
+homepage = "https://gitlab.etu.umontpellier.fr/RaphaelRibes/ragtagsorter"
+readme = "README.md"
+keywords = ["Ragatag", "sorting", "reads", "tags"]
 
 [dependencies]
 bio = "*"

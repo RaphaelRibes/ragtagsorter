@@ -33,5 +33,5 @@ Now you can use it like any other command line tool !
 
 ## Usage
 ```sh
-cat input.fasta | RagatagSorter path/to/output/dir
+RagatagSorter path/to/input/file.fasta.gz path/to/output/dir
 ```
