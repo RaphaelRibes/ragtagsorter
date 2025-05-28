@@ -1,18 +1,23 @@
 use bio::io::fasta;
-
-use std::io::BufReader;
+use std::io::{BufReader, BufWriter, Write}; // Added BufWriter and Write
 use std::fs::File;
 use std::env;
 use std::process::exit;
 
 use flate2::write::GzEncoder;
-use flate2::read::GzDecoder; 
+use flate2::read::GzDecoder;
 use flate2::Compression;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 3 {
-        eprintln!("Usage: {} <input_fasta.gz> <output_dir>", args[0]);
+
+    // Check for the -u option
+    let uncompressed_output = args.contains(&"-u".to_string());
+
+    let expected_args = if uncompressed_output { 4 } else { 3 };
+
+    if args.len() != expected_args {
+        eprintln!("Usage: {} <input_fasta.gz> <output_dir> [-u]", args[0]);
         exit(1);
     }
 
@@ -20,7 +25,7 @@ fn main() {
     let output_base_dir = &args[2];
 
     let out_dir = format!("{}/sorted", output_base_dir);
-    
+
     if std::path::Path::new(&out_dir).exists() {
         println!("Directory {} already exists. Removing it...", out_dir);
         if let Err(e) = std::fs::remove_dir_all(&out_dir) {
@@ -28,34 +33,43 @@ fn main() {
             exit(1);
         }
     }
-    
+
     if let Err(e) = std::fs::create_dir_all(&out_dir) {
         eprintln!("Error creating directory {}: {}", out_dir, e);
         exit(1);
     }
 
     println!("Processing records from {}...", input_gz_file);
-    
-    // Reset the reader to the beginning after counting records
+
     let reader = get_reader(input_gz_file);
 
-    let ptg_path = format!("{}/Unknown.fa.gz", out_dir);
+    // Determine output file extensions based on compression choice
+    let file_extension = if uncompressed_output { "fa" } else { "fa.gz" };
+
+    let ptg_path = format!("{}/Unknown.{}", out_dir, file_extension);
     let ptg_file = File::create(&ptg_path).unwrap_or_else(|e| {
-        eprintln!("Error creating {}/Unknown.fa.gz: {}", out_dir, e);
+        eprintln!("Error creating {}: {}", ptg_path, e);
         exit(1);
     });
 
-    let truncat_path = format!("{}/M.truncatula.fa.gz", out_dir);
+    let truncat_path = format!("{}/M.truncatula.{}", out_dir, file_extension);
     let truncat_file = File::create(&truncat_path).unwrap_or_else(|e| {
-        eprintln!("Error creating {}/M.truncatula.fa.gz: {}", out_dir, e);
+        eprintln!("Error creating {}: {}", truncat_path, e);
         exit(1);
     });
-    
-    let ptg_encoder = GzEncoder::new(ptg_file, Compression::default());
-    let mut ptg_writer = fasta::Writer::new(ptg_encoder);
-    
-    let truncat_encoder = GzEncoder::new(truncat_file, Compression::default());
-    let mut truncat_writer = fasta::Writer::new(truncat_encoder);
+
+    // Conditionally create writers based on compression
+    let mut ptg_writer: fasta::Writer<Box<dyn Write>> = if uncompressed_output {
+        fasta::Writer::new(Box::new(BufWriter::new(ptg_file)))
+    } else {
+        fasta::Writer::new(Box::new(GzEncoder::new(ptg_file, Compression::default())))
+    };
+
+    let mut truncat_writer: fasta::Writer<Box<dyn Write>> = if uncompressed_output {
+        fasta::Writer::new(Box::new(BufWriter::new(truncat_file)))
+    } else {
+        fasta::Writer::new(Box::new(GzEncoder::new(truncat_file, Compression::default())))
+    };
 
     let mut n_records = 0;
 
