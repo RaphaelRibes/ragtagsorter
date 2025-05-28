@@ -14,12 +14,8 @@ fn main() {
     // Check for the -u option
     let uncompressed_output = args.contains(&"-u".to_string());
 
-    let expected_args = if uncompressed_output { 4 } else { 3 };
-
-    if args.len() != expected_args {
-        eprintln!("Usage: {} <input_fasta.gz> <output_dir> [-u]", args[0]);
-        exit(1);
-    }
+    //Chekc for the -s option
+    let stats_output = args.contains(&"-s".to_string());
 
     let input_gz_file = &args[1];
     let output_base_dir = &args[2];
@@ -58,6 +54,53 @@ fn main() {
         exit(1);
     });
 
+    let mut truncat_sizes: Vec<usize> = vec![0; 42]; // Initialize with 42 zeros for the reference contigs
+    let mut unknown_size: usize = 0;
+    let ref_contigs: [&str; 42] = [
+        "MtrunA17Chr0c01",
+        "MtrunA17Chr0c02",
+        "MtrunA17Chr0c03",
+        "MtrunA17Chr0c04",
+        "MtrunA17Chr0c05",
+        "MtrunA17Chr0c06",
+        "MtrunA17Chr0c07",
+        "MtrunA17Chr0c08",
+        "MtrunA17Chr0c09",
+        "MtrunA17Chr0c10",
+        "MtrunA17Chr0c11",
+        "MtrunA17Chr0c12",
+        "MtrunA17Chr0c13",
+        "MtrunA17Chr0c14",
+        "MtrunA17Chr0c15",
+        "MtrunA17Chr0c16",
+        "MtrunA17Chr0c17",
+        "MtrunA17Chr0c18",
+        "MtrunA17Chr0c19",
+        "MtrunA17Chr0c20",
+        "MtrunA17Chr0c21",
+        "MtrunA17Chr0c22",
+        "MtrunA17Chr0c23",
+        "MtrunA17Chr0c24",
+        "MtrunA17Chr0c25",
+        "MtrunA17Chr0c26",
+        "MtrunA17Chr0c27",
+        "MtrunA17Chr0c28",
+        "MtrunA17Chr0c29",
+        "MtrunA17Chr0c30",
+        "MtrunA17Chr0c31",
+        "MtrunA17Chr0c32",
+        "MtrunA17Chr1",
+        "MtrunA17Chr2",
+        "MtrunA17Chr3",
+        "MtrunA17Chr4",
+        "MtrunA17Chr5",
+        "MtrunA17Chr6",
+        "MtrunA17Chr7",
+        "MtrunA17Chr8",
+        "MtrunA17CP",
+        "MtrunA17MT",
+    ];
+
     // Conditionally create writers based on compression
     let mut ptg_writer: fasta::Writer<Box<dyn Write>> = if uncompressed_output {
         fasta::Writer::new(Box::new(BufWriter::new(ptg_file)))
@@ -78,6 +121,8 @@ fn main() {
         match record {
             Ok(rec) => {
                 let rec_id = rec.id().to_string();
+                // Split recid at _
+                let contig = rec_id.split('_').next().unwrap_or(&rec_id);
 
                 if rec_id.starts_with("ptg") {
                     ptg_writer.write_record(&rec).unwrap_or_else(|e| {
@@ -90,9 +135,53 @@ fn main() {
                         exit(1);
                     });
                 }
+                if stats_output {
+                    if rec_id.starts_with("ptg") {
+                        unknown_size += rec.seq().len();
+                    } else {
+                        // Put the size of the contig in the truncat_sizes vector with the index of the contig
+                        if let Some(index) = ref_contigs.iter().position(|&r| r == contig) { // Changed Ok to Some
+                            if index < truncat_sizes.len() {
+                                truncat_sizes[index] += rec.seq().len();
+                            } else {
+                                eprintln!("Index {} out of bounds for truncat_sizes vector", index);
+                            }
+                        } else {
+                            eprintln!("Contig {} not found in reference contigs", rec_id);
+                        }
+                    }
+                }
             }
             Err(e) => eprintln!("Error reading record: {}", e),
         }
+    }
+    let total_size: usize = unknown_size + truncat_sizes.iter().sum::<usize>();
+    
+    // Write stats if requested
+    if stats_output {
+        let stats_path = format!("{}/stats.tsv", out_dir);
+        let stats_file = File::create(&stats_path).unwrap_or_else(|e| {
+            eprintln!("Error creating stats file {}: {}", stats_path, e);
+            exit(1);
+        });
+        let mut stats_writer = BufWriter::new(stats_file);
+
+        for (i, &contig) in ref_contigs.iter().enumerate() {
+            writeln!(stats_writer, "{}\t{}\t{}", contig, truncat_sizes[i], (truncat_sizes[i] as f32/total_size as f32)*100.).unwrap_or_else(|e| {
+                eprintln!("Error writing to stats file {}: {}", stats_path, e);
+                exit(1);
+            });
+        }
+        
+        writeln!(stats_writer, "Unknown\t{}\t{}", unknown_size, (unknown_size as f32/total_size as f32)*100.).unwrap_or_else(|e| {
+            eprintln!("Error writing to stats file {}: {}", stats_path, e);
+            exit(1);
+        });
+        
+        writeln!(stats_writer, "Total\t{}\t{}", total_size, 100).unwrap_or_else(|e| {
+            eprintln!("Error writing to stats file {}: {}", stats_path, e);
+            exit(1);
+        });
     }
     println!("Processed {} records. Output files are in {}", n_records, out_dir);
 }
