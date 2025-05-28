@@ -22,7 +22,7 @@ fn main() {
     let out_dir = format!("{}/sorted", output_base_dir);
     
     if std::path::Path::new(&out_dir).exists() {
-        eprintln!("Directory {} already exists. Removing it...", out_dir);
+        println!("Directory {} already exists. Removing it...", out_dir);
         if let Err(e) = std::fs::remove_dir_all(&out_dir) {
             eprintln!("Error when removing directory {}: {}", out_dir, e);
             exit(1);
@@ -44,8 +44,18 @@ fn main() {
         eprintln!("Error creating {}/Unknown.fa.gz: {}", out_dir, e);
         exit(1);
     });
+
+    let truncat_path = format!("{}/M.truncatula.fa.gz", out_dir);
+    let truncat_file = File::create(&truncat_path).unwrap_or_else(|e| {
+        eprintln!("Error creating {}/M.truncatula.fa.gz: {}", out_dir, e);
+        exit(1);
+    });
+    
     let ptg_encoder = GzEncoder::new(ptg_file, Compression::default());
     let mut ptg_writer = fasta::Writer::new(ptg_encoder);
+    
+    let truncat_encoder = GzEncoder::new(truncat_file, Compression::default());
+    let mut truncat_writer = fasta::Writer::new(truncat_encoder);
 
     let mut n_records = 0;
 
@@ -61,16 +71,8 @@ fn main() {
                         exit(1);
                     });
                 } else {
-                    let path = format!("{}/{}.fa.gz", &out_dir, rec_id);
-                    let file = File::create(&path).unwrap_or_else(|e| {
-                        eprintln!("Error creating file {}: {}", path, e);
-                        exit(1);
-                    });
-                    let encoder = GzEncoder::new(file, Compression::default());
-                    let mut writer = fasta::Writer::new(encoder);
-
-                    writer.write_record(&rec).unwrap_or_else(|e| {
-                        eprintln!("Error writing record to file {} for ID {}: {}", path, rec.id(), e);
+                    truncat_writer.write_record(&rec).unwrap_or_else(|e| {
+                        eprintln!("Error writing record to file {} for ID {}: {}", truncat_path, rec.id(), e);
                         exit(1);
                     });
                 }
