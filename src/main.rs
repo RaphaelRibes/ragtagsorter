@@ -9,16 +9,29 @@ use flate2::read::GzDecoder;
 use flate2::Compression;
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
+    let mut args: Vec<String> = env::args().collect();
 
     // Check for the -u option
     let uncompressed_output = args.contains(&"-u".to_string());
+    if uncompressed_output {
+        args = args.into_iter().filter(|arg| arg != "-u").collect();
+        println!("Uncompressed output enabled!");
+    }
 
     //Chekc for the -s option
     let stats_output = args.contains(&"-s".to_string());
+    if stats_output {
+        args = args.into_iter().filter(|arg| arg != "-s").collect();
+        println!("Stats output enabled!");
+    }
 
     let input_gz_file = &args[1];
-    let output_base_dir = &args[2];
+    let output_base_dir;
+    if args.len() < 3 {
+        output_base_dir = "./"
+    } else {
+        output_base_dir = &args[2];
+    }
 
     let out_dir = format!("{}/sorted", output_base_dir);
 
@@ -36,6 +49,9 @@ fn main() {
     }
 
     println!("Processing records from {}...", input_gz_file);
+    let binding = "Unknown".to_string();
+    let pop = input_gz_file.split('/').next().unwrap_or(&binding);
+    println!("Population: {}", pop);
 
     let reader = get_reader(input_gz_file);
 
@@ -48,14 +64,14 @@ fn main() {
         exit(1);
     });
 
-    let truncat_path = format!("{}/M.truncatula.{}", out_dir, file_extension);
+    let truncat_path = format!("{}/{}-M.truncatula.{}", out_dir, pop, file_extension);
     let truncat_file = File::create(&truncat_path).unwrap_or_else(|e| {
         eprintln!("Error creating {}: {}", truncat_path, e);
         exit(1);
     });
 
     let mut truncat_sizes: Vec<usize> = vec![0; 42]; // Initialize with 42 zeros for the reference contigs
-    let mut unknown_size: usize = 0;
+    let mut unknown_sizes: Vec<(String, usize)> = Vec::new();
     let ref_contigs: [&str; 42] = [
         "MtrunA17Chr0c01",
         "MtrunA17Chr0c02",
@@ -137,7 +153,7 @@ fn main() {
                 }
                 if stats_output {
                     if rec_id.starts_with("ptg") {
-                        unknown_size += rec.seq().len();
+                        unknown_sizes.push((rec_id, rec.seq().len()));
                     } else {
                         // Put the size of the contig in the truncat_sizes vector with the index of the contig
                         if let Some(index) = ref_contigs.iter().position(|&r| r == contig) { // Changed Ok to Some
@@ -155,31 +171,51 @@ fn main() {
             Err(e) => eprintln!("Error reading record: {}", e),
         }
     }
-    let total_size: usize = unknown_size + truncat_sizes.iter().sum::<usize>();
+    let truncat_size: usize = truncat_sizes.iter().sum();
+    let unknown_size: usize = unknown_sizes.iter().map(|(_, size)| *size).sum();
+    let total_size: usize = truncat_size + unknown_size;
     
     // Write stats if requested
     if stats_output {
-        let stats_path = format!("{}/stats.tsv", out_dir);
-        let stats_file = File::create(&stats_path).unwrap_or_else(|e| {
-            eprintln!("Error creating stats file {}: {}", stats_path, e);
+        let stats_truncatula_path = format!("{}/stats-truncatula.tsv", out_dir);
+        let stats_truncatula_file = File::create(&stats_truncatula_path).unwrap_or_else(|e| {
+            eprintln!("Error creating stats file {}: {}", stats_truncatula_path, e);
             exit(1);
         });
-        let mut stats_writer = BufWriter::new(stats_file);
+        let mut stats_truncatula_writer = BufWriter::new(stats_truncatula_file);
 
         for (i, &contig) in ref_contigs.iter().enumerate() {
-            writeln!(stats_writer, "{}\t{}\t{}", contig, truncat_sizes[i], (truncat_sizes[i] as f32/total_size as f32)*100.).unwrap_or_else(|e| {
-                eprintln!("Error writing to stats file {}: {}", stats_path, e);
+            writeln!(stats_truncatula_writer, "{}\t{}\t{}", contig, truncat_sizes[i], (truncat_sizes[i] as f32/total_size as f32)*100.).unwrap_or_else(|e| {
+                eprintln!("Error writing to stats file {}: {}", stats_truncatula_path, e);
                 exit(1);
             });
         }
         
-        writeln!(stats_writer, "Unknown\t{}\t{}", unknown_size, (unknown_size as f32/total_size as f32)*100.).unwrap_or_else(|e| {
-            eprintln!("Error writing to stats file {}: {}", stats_path, e);
+        writeln!(stats_truncatula_writer, "Unknown\t{}\t{}", unknown_size, (unknown_size as f32/total_size as f32)*100.).unwrap_or_else(|e| {
+            eprintln!("Error writing to stats file {}: {}", stats_truncatula_path, e);
             exit(1);
         });
         
-        writeln!(stats_writer, "Total\t{}\t{}", total_size, 100).unwrap_or_else(|e| {
-            eprintln!("Error writing to stats file {}: {}", stats_path, e);
+        writeln!(stats_truncatula_writer, "Total\t{}\t{}", total_size, 100).unwrap_or_else(|e| {
+            eprintln!("Error writing to stats file {}: {}", stats_truncatula_path, e);
+            exit(1);
+        });
+        
+        let stats_unknown_path = format!("{}/stats-unknown.tsv", out_dir);
+        let stats_unknown_file = File::create(&stats_unknown_path).unwrap_or_else(|e| {
+            eprintln!("Error creating stats file {}: {}", stats_unknown_path, e);
+            exit(1);
+        });
+        let mut stats_unknown_writer = BufWriter::new(stats_unknown_file);
+        
+        for (id, size) in unknown_sizes {
+            writeln!(stats_unknown_writer, "{}\t{}", id, size).unwrap_or_else(|e| {
+                eprintln!("Error writing to stats file {}: {}", stats_unknown_path, e);
+                exit(1);
+            });
+        }
+        writeln!(stats_unknown_writer, "Total\t{}", unknown_size).unwrap_or_else(|e| {
+            eprintln!("Error writing to stats file {}: {}", stats_unknown_path, e);
             exit(1);
         });
     }
