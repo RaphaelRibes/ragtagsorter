@@ -25,6 +25,11 @@ fn main() {
         println!("Stats output enabled!");
     }
 
+    if args.len() < 2 {
+        eprintln!("Usage: {} <input_gz_file> [output_base_dir] [-u] [-s]", args[0]);
+        exit(1);
+    }
+
     let input_gz_file = &args[1];
     let output_base_dir;
     if args.len() < 3 {
