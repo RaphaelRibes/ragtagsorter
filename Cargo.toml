@@ -1,6 +1,6 @@
 [package]
 name = "RagatagSorter"
-version = "3.2.0"
+version = "3.2.1"
 edition = "2024"
 authors = ["Raphaël Ribes"]
 description = "A tool to sort Ragatag reads by their tags"

@@ -54,8 +54,13 @@ fn main() {
     }
 
     println!("Processing records from {}...", input_gz_file);
-    let binding = "Unknown".to_string();
-    let pop = input_gz_file.split('/').next().unwrap_or(&binding);
+    let binding = "Unknown";
+    let parts: Vec<&str> = input_gz_file.split('/').collect();
+        let pop = if parts.len() > 1 {
+            parts[parts.len() - 2]
+        } else {
+            parts.last().unwrap_or(&binding)
+        };
     println!("Population: {}", pop);
 
     let reader = get_reader(input_gz_file);
