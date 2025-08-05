@@ -11,5 +11,5 @@ readme = "README.md"
 keywords = ["Ragatag", "sorting", "reads", "tags"]
 
 [dependencies]
-bio = "*"
-flate2 = "*"
+bio = "2.3.0"
+flate2 = "1.1.2"
