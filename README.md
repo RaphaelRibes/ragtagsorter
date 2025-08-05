@@ -1,11 +1,16 @@
 # RagatagSorter
 
-RagatagSorter is a Rust command-line tool that reads FASTA records from standard input and sorts them into separate files based on their record IDs. Records with IDs starting with `ptg` are placed in the `sorted/Unknown` directory, while all others go to `sorted/M. truncatula`.
+RagatagSorter is a Rust command-line tool that reads FASTA records from standard input and sorts them into separate files based on their record IDs.
+- Records with IDs starting with `ptg` are placed in `sorted/Unknown.fa(.gz)`.
+- Records belonging to chromosome 4 (`MtrunA17Chr4`) and 8 (`MtrunA17Chr8`) go to `sorted/{pop}-chr4-8.fa(.gz)`.
+- All other records go to `sorted/{pop}-M.truncatula.fa(.gz)`.
 
 ## Features
 
-- Reads FASTA records from stdin
-- Sorts and writes each record to a separate file in the appropriate directory
+- Reads gzipped FASTA records from an input file
+- Sorts and writes each record to one of three output files
+- Can produce uncompressed output with the `-u` flag
+- Can produce statistics files with the `-s` flag
 - Automatically creates output directories if they do not exist
 
 ## Installation

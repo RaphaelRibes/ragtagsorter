@@ -25,6 +25,11 @@ fn main() {
         println!("Stats output enabled!");
     }
 
+    if args.len() < 2 {
+        eprintln!("Usage: {} <input_gz_file> [output_base_dir] [-u] [-s]", args[0]);
+        exit(1);
+    }
+
     let input_gz_file = &args[1];
     let output_base_dir;
     if args.len() < 3 {
@@ -67,6 +72,12 @@ fn main() {
     let truncat_path = format!("{}/{}-M.truncatula.{}", out_dir, pop, file_extension);
     let truncat_file = File::create(&truncat_path).unwrap_or_else(|e| {
         eprintln!("Error creating {}: {}", truncat_path, e);
+        exit(1);
+    });
+
+    let chr4_8_path = format!("{}/{}-chr4-8.{}", out_dir, pop, file_extension);
+    let chr4_8_file = File::create(&chr4_8_path).unwrap_or_else(|e| {
+        eprintln!("Error creating {}: {}", chr4_8_path, e);
         exit(1);
     });
 
@@ -130,6 +141,12 @@ fn main() {
         fasta::Writer::new(Box::new(GzEncoder::new(truncat_file, Compression::default())))
     };
 
+    let mut chr4_8_writer: fasta::Writer<Box<dyn Write>> = if uncompressed_output {
+        fasta::Writer::new(Box::new(BufWriter::new(chr4_8_file)))
+    } else {
+        fasta::Writer::new(Box::new(GzEncoder::new(chr4_8_file, Compression::default())))
+    };
+
     let mut n_records = 0;
 
     for record in reader.records() {
@@ -143,6 +160,11 @@ fn main() {
                 if rec_id.starts_with("ptg") {
                     ptg_writer.write_record(&rec).unwrap_or_else(|e| {
                         eprintln!("Error writing record to file {} for ID {}: {}", ptg_path, rec.id(), e);
+                        exit(1);
+                    });
+                } else if contig == "MtrunA17Chr4" || contig == "MtrunA17Chr8" {
+                    chr4_8_writer.write_record(&rec).unwrap_or_else(|e| {
+                        eprintln!("Error writing record to file {} for ID {}: {}", chr4_8_path, rec.id(), e);
                         exit(1);
                     });
                 } else {
